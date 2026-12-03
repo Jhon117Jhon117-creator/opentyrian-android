@@ -1,0 +1,49 @@
+name: Compilar OpenTyrian APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Preparar entorno
+        uses: actions/checkout@v4
+
+      - name: Instalar herramientas de Android y Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Descargar SDL2, OpenTyrian y datos del juego
+        run: |
+          wget -q https://github.com
+          tar -xzf SDL2-2.30.8.tar.gz
+          cp -r SDL2-2.30.8/android-project/* .
+          mkdir -p app/jni/SDL
+          cp -r SDL2-2.30.8/* app/jni/SDL/
+          git clone https://github.com temp_tyrian
+          rm -f app/jni/src/YourSourceHere.c
+          cp temp_tyrian/src/*.c temp_tyrian/src/*.h app/jni/src/
+          mkdir -p app/src/main/assets
+          wget -q https://camanis.net
+          unzip -q tyrian21.zip -d temp_data
+          cp -r temp_data/tyrian21/* app/src/main/assets/
+
+      - name: Configurar compilacion y rutas
+        run: |
+          sed -i 's/YourSourceHere.c/$(notdir $(wildcard $(LOCAL_PATH)\/*.c))/g' app/jni/src/Android.mk
+          sed -i 's/"\/usr\/share\/opentyrian\/data"/""/g' app/jni/src/file.c
+          sed -i 's/"data"/""/g' app/jni/src/file.c
+          chmod +x gradlew
+
+      - name: Compilar APK
+        run: ./gradlew assembleDebug
+
+      - name: Subir APK listo
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenTyrian-Android-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          
